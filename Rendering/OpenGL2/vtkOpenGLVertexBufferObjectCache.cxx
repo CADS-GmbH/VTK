@@ -67,6 +67,28 @@ vtkOpenGLVertexBufferObject* vtkOpenGLVertexBufferObjectCache::GetVBO(
 }
 
 //------------------------------------------------------------------------------
+vtkObject* vtkOpenGLVertexBufferObjectCache::GetSharedObject(const std::string& key)
+{
+  auto it = this->SharedObjects.find(key);
+  if (it == this->SharedObjects.end())
+  {
+    return nullptr;
+  }
+  if (!it->second)
+  {
+    this->SharedObjects.erase(it);
+    return nullptr;
+  }
+  return it->second;
+}
+
+//------------------------------------------------------------------------------
+void vtkOpenGLVertexBufferObjectCache::SetSharedObject(const std::string& key, vtkObject* object)
+{
+  this->SharedObjects[key] = object;
+}
+
+//------------------------------------------------------------------------------
 void vtkOpenGLVertexBufferObjectCache::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);

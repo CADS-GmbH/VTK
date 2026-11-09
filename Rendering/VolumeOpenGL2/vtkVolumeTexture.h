@@ -68,6 +68,7 @@ class vtkDataArray;
 class vtkDataSet;
 class vtkImageData;
 class vtkRenderer;
+class vtkOpenGLRenderWindow;
 class vtkTextureObject;
 class vtkVolumeProperty;
 class vtkWindow;
@@ -162,6 +163,12 @@ public:
    * Clean-up acquired graphics resources.
    */
   void ReleaseGraphicsResources(vtkWindow* win);
+
+  /// Whether the texture holds uploaded data (it may have been released with the window it was last used in).
+  bool IsLoaded();
+
+  /// Use the texture from @p renWin, a window of the share group it was loaded in.
+  void UseContext(vtkOpenGLRenderWindow* renWin);
 
   /**
    * Get the scale and bias values given a VTK scalar type and a finite range.

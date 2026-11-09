@@ -38,7 +38,16 @@ void vtkOpenGLHelper::ReleaseGraphicsResources(vtkWindow* win)
     // responsible for creation and deletion.
     this->Program = nullptr;
   }
-  this->IBO->ReleaseGraphicsResources();
+  if (this->IBO->GetReferenceCount() > 1)
+  {
+    // shared with other mappers of the share group: they keep the buffer
+    this->IBO->Delete();
+    this->IBO = vtkOpenGLIndexBufferObject::New();
+  }
+  else
+  {
+    this->IBO->ReleaseGraphicsResources();
+  }
   this->VAO->ReleaseGraphicsResources();
 }
 VTK_ABI_NAMESPACE_END

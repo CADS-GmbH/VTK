@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "vtkOpenGLGPUVolumeRayCastMapper.h"
+#include "vtkOpenGLVertexBufferObjectCache.h"
+
+#include <sstream>
 
 #include <vtk_glad.h>
 
@@ -3046,20 +3049,67 @@ bool vtkOpenGLGPUVolumeRayCastMapper::vtkInternal::UpdateInputs(vtkRenderer* ren
       this->Parent->ScalarMode, this->Parent->ArrayAccessMode, this->Parent->ArrayId,
       this->Parent->ArrayName, this->Parent->CellFlag);
 
-    if (this->NeedToInitializeResources || (input->GetMTime() > it->second.Texture->UploadTime) ||
-      (scalars != it->second.Texture->GetLoadedScalars()) ||
-      (scalars != nullptr && scalars->GetMTime() > it->second.Texture->UploadTime))
+    // A volume texture uploaded by another mapper of the share group for the same scalars is drawn from here too
+    auto renWin = vtkOpenGLRenderWindow::SafeDownCast(ren->GetRenderWindow());
+    std::string sharedKey;
+    bool reuseShared = false;
+    vtkImageData* image = vtkImageData::SafeDownCast(input);
+    if (renWin && scalars && image && this->Partitions[0] <= 1 && this->Partitions[1] <= 1 &&
+      this->Partitions[2] <= 1)
+    {
+      int extent[6];
+      image->GetExtent(extent);
+      std::ostringstream key;
+      key << "VolumeTexture " << scalars << ' ' << this->Parent->CellFlag << ' '
+          << property->GetInterpolationType();
+      for (int value : extent)
+      {
+        key << ' ' << value;
+      }
+      sharedKey = key.str();
+      auto shared =
+        vtkVolumeTexture::SafeDownCast(renWin->GetVBOCache()->GetSharedObject(sharedKey));
+      if (shared && shared->IsLoaded() && shared->GetLoadedScalars() == scalars &&
+        shared->UploadTime > scalars->GetMTime())
+      {
+        it->second.Texture = shared;
+        reuseShared = true;
+      }
+    }
+
+    if (reuseShared)
     {
       auto& volInput = this->Parent->AssembledInputs[port];
+      volInput.Texture->UseContext(renWin);
+      volInput.Texture->UpdateVolume(property);
+      volInput.ComponentMode = this->GetComponentMode(property, scalars);
+    }
+    else if (this->NeedToInitializeResources ||
+      (input->GetMTime() > it->second.Texture->UploadTime) ||
+      (scalars != it->second.Texture->GetLoadedScalars()) ||
+      (scalars != nullptr && scalars->GetMTime() > it->second.Texture->UploadTime) ||
+      !it->second.Texture->IsLoaded())
+    {
+      auto& volInput = this->Parent->AssembledInputs[port];
+      if (!sharedKey.empty() && volInput.Texture->GetReferenceCount() > 1)
+      {
+        volInput.Texture = vtkSmartPointer<vtkVolumeTexture>::New(); // others still draw the old one
+      }
       auto volumeTex = volInput.Texture.GetPointer();
+      volumeTex->UseContext(renWin);
       volumeTex->SetPartitions(this->Partitions[0], this->Partitions[1], this->Partitions[2]);
       success &= volumeTex->LoadVolume(
         ren, input, scalars, this->Parent->CellFlag, property->GetInterpolationType());
       volInput.ComponentMode = this->GetComponentMode(property, scalars);
+      if (!sharedKey.empty())
+      {
+        renWin->GetVBOCache()->SetSharedObject(sharedKey, volumeTex);
+      }
     }
     else
     {
       // Update vtkVolumeTexture
+      it->second.Texture->UseContext(renWin);
       it->second.Texture->UpdateVolume(property);
     }
 

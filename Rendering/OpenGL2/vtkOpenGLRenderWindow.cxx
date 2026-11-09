@@ -769,7 +769,10 @@ void vtkOpenGLRenderWindow::ReleaseGraphicsResources(vtkWindow* renWin)
     this->DrawPixelsTextureObject->ReleaseGraphicsResources(renWin);
   }
 
-  this->GetShaderCache()->ReleaseGraphicsResources(renWin);
+  if (this->GetShaderCache()->GetReferenceCount() <= 1)
+  {
+    this->GetShaderCache()->ReleaseGraphicsResources(renWin);
+  }
   // this->VBOCache->ReleaseGraphicsResources(renWin);
 
   this->GetState()->VerifyNoActiveTextures();
@@ -787,6 +790,34 @@ void vtkOpenGLRenderWindow::ReleaseGraphicsResources(vtkWindow* renWin)
   this->State = vtkOpenGLState::New();
 
   this->Initialized = false;
+}
+
+//------------------------------------------------------------------------------
+bool vtkOpenGLRenderWindow::SharesGraphicsObjects(vtkOpenGLRenderWindow* a, vtkOpenGLRenderWindow* b)
+{
+  if (a == b)
+  {
+    return true;
+  }
+  if (!a || !b)
+  {
+    return false;
+  }
+  // Windows without a context of their own (vtkGenericOpenGLRenderWindow) all report null: only their
+  // share group tells whether they draw in one context
+  if (a->GetGenericContext() && a->GetGenericContext() == b->GetGenericContext())
+  {
+    return true;
+  }
+  const auto root = [](vtkRenderWindow* window)
+  {
+    while (window && window->GetSharedRenderWindow())
+    {
+      window = window->GetSharedRenderWindow();
+    }
+    return window;
+  };
+  return root(a) == root(b);
 }
 
 //------------------------------------------------------------------------------
@@ -1906,6 +1937,11 @@ void vtkOpenGLRenderWindow::Start()
 
   // set the current window
   this->MakeCurrent();
+
+  if (this->GetShaderCache()->GetReferenceCount() > 1)
+  {
+    this->GetShaderCache()->ClearLastShaderBound();
+  }
 
   if (!this->OwnContext)
   {

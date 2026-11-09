@@ -17,7 +17,9 @@
 
 #include "vtkObject.h"
 #include "vtkRenderingOpenGL2Module.h" // For export macro
+#include "vtkWeakPointer.h" // for SharedObjects
 #include <map>                         // for methods
+#include <string>                      // for SharedObjects
 
 VTK_ABI_NAMESPACE_BEGIN
 class vtkOpenGLVertexBufferObject;
@@ -48,11 +50,21 @@ public:
 
   typedef std::map<vtkDataArray*, vtkOpenGLVertexBufferObject*> VBOMap;
 
+  ///@{
+  /**
+   * Objects shared by everything that uses this cache (all windows of a share group), e.g. index buffers and
+   * volume textures, found by a key describing their content. Held weakly: an entry ends with its last user.
+   */
+  vtkObject* GetSharedObject(const std::string& key);
+  void SetSharedObject(const std::string& key, vtkObject* object);
+  ///@}
+
 protected:
   vtkOpenGLVertexBufferObjectCache();
   ~vtkOpenGLVertexBufferObjectCache() override;
 
   VBOMap MappedVBOs;
+  std::map<std::string, vtkWeakPointer<vtkObject>> SharedObjects;
 
 private:
   vtkOpenGLVertexBufferObjectCache(const vtkOpenGLVertexBufferObjectCache&) = delete;

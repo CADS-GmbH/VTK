@@ -1860,6 +1860,7 @@ void vtkOpenGLState::PrintSelf(ostream& os, vtkIndent indent)
 }
 
 vtkCxxSetObjectMacro(vtkOpenGLState, VBOCache, vtkOpenGLVertexBufferObjectCache);
+vtkCxxSetObjectMacro(vtkOpenGLState, ShaderCache, vtkOpenGLShaderCache);
 
 // initialize all state values. This is important so that in
 // ::Initialize we can just set the state to the current

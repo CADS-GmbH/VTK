@@ -53,6 +53,14 @@ vtkOpenGLTexture::~vtkOpenGLTexture()
 // Release the graphics resources used by this texture.
 void vtkOpenGLTexture::ReleaseGraphicsResources(vtkWindow* win)
 {
+  // Another window of the share group uses the texture now; it releases it when it is done
+  auto* glWin = vtkOpenGLRenderWindow::SafeDownCast(win);
+  if (this->RenderWindow && glWin && glWin != this->RenderWindow &&
+    vtkOpenGLRenderWindow::SharesGraphicsObjects(glWin, vtkOpenGLRenderWindow::SafeDownCast(this->RenderWindow)))
+  {
+    return;
+  }
+
   if (this->TextureObject && win)
   {
     this->TextureObject->ReleaseGraphicsResources(win);
@@ -169,8 +177,9 @@ void vtkOpenGLTexture::Load(vtkRenderer* ren)
     if (this->GetMTime() > this->LoadTime.GetMTime() || inputTime > this->LoadTime.GetMTime() ||
       (this->GetLookupTable() && this->GetLookupTable()->GetMTime() > this->LoadTime.GetMTime()) ||
       (this->RenderWindow == nullptr ||
-        renWin->GetGenericContext() != this->RenderWindow->GetGenericContext()) ||
-      renWin->GetContextCreationTime() > this->LoadTime)
+        !vtkOpenGLRenderWindow::SharesGraphicsObjects(renWin, vtkOpenGLRenderWindow::SafeDownCast(this->RenderWindow))) ||
+      (renWin == this->RenderWindow && renWin->GetContextCreationTime() > this->LoadTime) ||
+      (this->TextureObject && this->TextureObject->GetHandle() == 0))
     {
       int size[3];
       int xsize, ysize;
@@ -376,6 +385,12 @@ void vtkOpenGLTexture::Load(vtkRenderer* ren)
 
       // modify the load time to the current time
       this->LoadTime.Modified();
+    }
+    else if (renWin != this->RenderWindow)
+    {
+      // another window of the share group: the same texture, used from there
+      this->RenderWindow = renWin;
+      this->TextureObject->SetContext(renWin);
     }
   }
   else

@@ -241,6 +241,15 @@ bool vtkTextureObject::LoadRequiredExtensions(vtkOpenGLRenderWindow* renWin)
 //------------------------------------------------------------------------------
 void vtkTextureObject::SetContext(vtkOpenGLRenderWindow* renWin)
 {
+  // Another window of the share group: the same texture, used from there, nothing to release or reload
+  if (this->Context && renWin && this->Context != renWin && this->Handle &&
+    vtkOpenGLRenderWindow::SharesGraphicsObjects(this->Context, renWin))
+  {
+    this->ResourceCallback->MoveGraphicsResources(renWin);
+    this->Context = renWin;
+    return;
+  }
+
   this->ResourceCallback->RegisterGraphicsResources(renWin);
 
   // avoid pointless reassignment

@@ -27,6 +27,9 @@ public:
 
   virtual void RegisterGraphicsResources(vtkOpenGLRenderWindow* rw) = 0;
 
+  // Register with rw without releasing the resources first: rw shares them with the current window.
+  virtual void MoveGraphicsResources(vtkOpenGLRenderWindow* rw) { this->RegisterGraphicsResources(rw); }
+
   bool IsWindowRegistered(vtkOpenGLRenderWindow* rw) { return (rw == this->VTKWindow); }
 
   bool IsReleasing() { return this->Releasing; }
@@ -59,6 +62,23 @@ public:
     if (this->VTKWindow)
     {
       this->Release();
+    }
+    this->VTKWindow = rw;
+    if (this->VTKWindow)
+    {
+      this->VTKWindow->RegisterGraphicsResources(this);
+    }
+  }
+
+  void MoveGraphicsResources(vtkOpenGLRenderWindow* rw) override
+  {
+    if (this->VTKWindow == rw)
+    {
+      return;
+    }
+    if (this->VTKWindow)
+    {
+      this->VTKWindow->UnregisterGraphicsResources(this);
     }
     this->VTKWindow = rw;
     if (this->VTKWindow)

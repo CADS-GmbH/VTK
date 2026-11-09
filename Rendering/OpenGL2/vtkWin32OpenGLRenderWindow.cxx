@@ -1030,6 +1030,7 @@ void vtkWin32OpenGLRenderWindow::Initialize(void)
       if (result)
       {
         this->GetState()->SetVBOCache(renWin->GetVBOCache());
+        this->GetState()->SetShaderCache(renWin->GetShaderCache());
       }
     }
     else
@@ -1046,6 +1047,7 @@ void vtkWin32OpenGLRenderWindow::Initialize(void)
         if (result)
         {
           this->GetState()->SetVBOCache(grenWin->GetVBOCache());
+          this->GetState()->SetShaderCache(grenWin->GetShaderCache());
         }
       }
     }

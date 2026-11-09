@@ -344,6 +344,12 @@ public:
   // OpenGL state
   virtual vtkOpenGLState* GetState() { return this->State; }
 
+  /**
+   * True when @p a and @p b can use each other's OpenGL objects (buffers, textures, programs): the same window,
+   * the same context, or windows of one share group (vtkRenderWindow::SetSharedRenderWindow).
+   */
+  static bool SharesGraphicsObjects(vtkOpenGLRenderWindow* a, vtkOpenGLRenderWindow* b);
+
   // Get a VBO that can be shared by many
   // It consists of normalized display
   // coordinates for a quad and tcoords

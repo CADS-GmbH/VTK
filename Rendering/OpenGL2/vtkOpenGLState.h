@@ -323,6 +323,12 @@ public:
   void SetVBOCache(vtkOpenGLVertexBufferObjectCache* val);
 
   /**
+   * Set the shader program cache to use for this state. Contexts that share objects (see
+   * vtkRenderWindow::SetSharedRenderWindow) can then also share their compiled programs.
+   */
+  void SetShaderCache(vtkOpenGLShaderCache* val);
+
+  /**
    * Get a mapping of vtk data types to native texture formats for this window
    * we put this on the RenderWindow so that every texture does not have to
    * build these structures themselves

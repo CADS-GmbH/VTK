@@ -580,8 +580,27 @@ bool vtkVolumeTexture::LoadTexture(int interpolation, VolumeBlock* volBlock)
 }
 
 //------------------------------------------------------------------------------
+bool vtkVolumeTexture::IsLoaded()
+{
+  return this->Texture && this->Texture->GetHandle() != 0;
+}
+
+//------------------------------------------------------------------------------
+void vtkVolumeTexture::UseContext(vtkOpenGLRenderWindow* renWin)
+{
+  if (this->Texture && renWin)
+  {
+    this->Texture->SetContext(renWin);
+  }
+}
+
+//------------------------------------------------------------------------------
 void vtkVolumeTexture::ReleaseGraphicsResources(vtkWindow* win)
 {
+  if (this->GetReferenceCount() > 1)
+  {
+    return; // other mappers of the share group still draw it
+  }
   if (this->Texture)
   {
     this->Texture->ReleaseGraphicsResources(win);

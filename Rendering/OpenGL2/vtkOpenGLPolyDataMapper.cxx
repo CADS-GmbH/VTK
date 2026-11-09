@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "vtkOpenGLPolyDataMapper.h"
+#include "vtkOpenGLVertexBufferObjectCache.h"
+
+#include <sstream>
 
 #include "vtkArrayDispatch.h"
 #include "vtkCamera.h"
@@ -230,6 +233,7 @@ void vtkOpenGLPolyDataMapper::ReleaseGraphicsResources(vtkWindow* win)
   }
   this->TimerQuery->ReleaseGraphicsResources();
   this->VBOBuildState.Clear();
+  this->IBOBuildState.Clear();
   this->IBOBuildState.Clear();
   this->CellTextureBuildState.Clear();
   this->Modified();
@@ -4095,6 +4099,56 @@ void vtkOpenGLPolyDataMapper::BuildIBO(vtkRenderer* ren, vtkActor* act, vtkPolyD
 
   if (this->IBOBuildState != this->TempState)
   {
+    // Index buffers are shared by every mapper of the share group that draws the same cells the same way
+    vtkOpenGLVertexBufferObjectCache* sharedCache =
+      static_cast<vtkOpenGLRenderWindow*>(ren->GetVTKWindow())->GetVBOCache();
+    std::string iboKey;
+    if (!draw_surface_with_edges)
+    {
+      std::ostringstream key;
+      key << "IBO";
+      for (vtkCellArray* prim : prims)
+      {
+        key << ' ' << prim << ':' << (prim->GetNumberOfCells() ? prim->GetMTime() : 0);
+      }
+      key << ' ' << poly->GetPoints() << ':' << (poly->GetPoints() ? poly->GetPoints()->GetMTime() : 0)
+          << ' ' << representation << ' ' << vertexVisibility << ' ' << ef << ':'
+          << (ef ? ef->GetMTime() : 0) << ' ';
+      iboKey = key.str();
+      vtkOpenGLIndexBufferObject* shared[PrimitiveEnd];
+      bool allShared = true;
+      for (int i = PrimitiveStart; i < PrimitiveEnd; ++i)
+      {
+        shared[i] = vtkOpenGLIndexBufferObject::SafeDownCast(
+          sharedCache->GetSharedObject(iboKey + std::to_string(i)));
+        allShared = allShared && shared[i];
+      }
+      if (allShared)
+      {
+        for (int i = PrimitiveStart; i < PrimitiveEnd; ++i)
+        {
+          if (this->Primitives[i].IBO != shared[i])
+          {
+            this->Primitives[i].IBO->Delete();
+            shared[i]->Register(nullptr);
+            this->Primitives[i].IBO = shared[i];
+          }
+        }
+        this->EdgeValues.clear();
+        this->IBOBuildState = this->TempState;
+        return;
+      }
+      // don't rebuild buffers other mappers still draw
+      for (int i = PrimitiveStart; i < PrimitiveEnd; ++i)
+      {
+        if (this->Primitives[i].IBO->GetReferenceCount() > 1)
+        {
+          this->Primitives[i].IBO->Delete();
+          this->Primitives[i].IBO = vtkOpenGLIndexBufferObject::New();
+        }
+      }
+    }
+
     this->EdgeValues.clear();
 
     this->IBOBuildState = this->TempState;
@@ -4163,6 +4217,14 @@ void vtkOpenGLPolyDataMapper::BuildIBO(vtkRenderer* ren, vtkActor* act, vtkPolyD
     {
       // for all 4 types of primitives add their verts into the IBO
       this->Primitives[PrimitiveVertices].IBO->CreateVertexIndexBuffer(prims);
+    }
+
+    if (!iboKey.empty())
+    {
+      for (int i = PrimitiveStart; i < PrimitiveEnd; ++i)
+      {
+        sharedCache->SetSharedObject(iboKey + std::to_string(i), this->Primitives[i].IBO);
+      }
     }
   }
 }
